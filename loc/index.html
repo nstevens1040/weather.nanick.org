@@ -50,7 +50,6 @@
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
         <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.min.js" integrity="sha512-mOiNIzRB+4/INX75lwv3+eSG+Sih4wQy+qS/+0mHkk2MjHZW6ABGN6eQD1MoV5Tv9KG+G3UAMy1vW3fk5goVXA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
@@ -533,6 +532,7 @@
             var bigrows = [];
             var tz_offset = 0;
             var tz_local = 0;
+            var iconCache = new Map();
             var src_coords_obj = {
                 lat: "",
                 lng: ""
@@ -566,6 +566,14 @@
             var tenday_22 = [];
             var tenday_11;
             var pairing = [];
+            function getIcon(iconCode) {
+                if (!iconCache.has(iconCode)) {
+                    var img = document.createElement("img");
+                    img.src = `https://www.wunderground.com/static/i/c/v4/${iconCode}.svg`;
+                    iconCache.set(iconCode, img);
+                }
+                return iconCache.get(iconCode);
+            }
             class AutocompleteDirectionsHandler {
                 map;
                 originPlaceId;
@@ -1627,6 +1635,47 @@
                 }
             }
             var old_coords;
+            var test_place_object;
+            function reverseGeo(place) {
+                if (!place) {
+                    return;
+                }
+                if (place.results.length < 1) {
+                    return;
+                }
+                var place_a = document.createElement("a");
+                place_a.classList.add("pwsplace");
+                place_a.id = "pwsplace";
+                place_a.title = "PWS location";
+                place_a.setAttribute("target", "blank_");
+                if (place.results.length > 1) {
+                    var place_results = place.results;
+                    place_results.sort(sortByGPSDistance);
+                    place_a.href = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
+                    place_a.title = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
+                    place_a.innerText = parseAddress(place_results[0]);
+                    if (document.getElementById("pwsplace")) {
+                        document.getElementById("pwsloc").removeChild(document.getElementById("pwsplace"));
+                    }
+                    document.getElementById("pwsloc").appendChild(place_a);
+                } else {
+                    place_a.href = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
+                    place_a.title = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
+                    place_a.innerText = parseAddress(place_results[0]);
+                    if (document.getElementById("pwsplace")) {
+                        document.getElementById("pwsloc").removeChild(document.getElementById("pwsplace"));
+                    }
+                    document.getElementById("pwsloc").appendChild(place_a);
+                }
+                var widths = [measureTextWithCanvas(document.getElementById("address").innerText.trim()), measureTextWithCanvas(document.getElementById("pwslink").innerText.trim()), measureTextWithCanvas(document.getElementById("pwsplace").innerText.trim())];
+                widths.sort(sortWidths);
+                var column_width = widths[2];
+                ["addrcell", "pws", "pwsloc"].forEach(id => {
+                    document.getElementById(id).style.width = `${column_width}px`;
+                    document.getElementById(id).style.minWidth = `${column_width}px`;
+                    document.getElementById(id).style.maxWidth = `${column_width}px`;
+                });
+            }
             function getPlaceId(coords) {
                 if (typeof (old_coords) != 'undefined') {
                     if (old_coords.lat == coords.lat && old_coords.lng == coords.lng) {
@@ -1635,52 +1684,50 @@
                 }
                 var coords_string = coords.lat + "," + coords.lng;
                 console.log(coords_string);
-                var place_a = document.createElement("a");
-                place_a.classList.add("pwsplace");
-                place_a.id = "pwsplace";
-                place_a.title = "PWS location";
-                place_a.setAttribute("target", "blank_");
-                $.ajax({
-                    type: "GET",
-                    url: "https://maps.googleapis.com/maps/api/geocode/json?latlng=" + coords_string + "&key=AIzaSyDeqe3PT_HKBiyilUT6XjHpiNV9aW7xw2s",
-                    success: function(place) {
-                        if (!place) {
-                            return;
-                        }
-                        if (place.results.length < 1) {
-                            return;
-                        }
-                        if (place.results.length > 1) {
-                            var place_results = place.results;
-                            place_results.sort(sortByGPSDistance);
-                            place_a.href = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
-                            place_a.title = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
-                            place_a.innerText = parseAddress(place_results[0]);
-                            if (document.getElementById("pwsplace")) {
-                                document.getElementById("pwsloc").removeChild(document.getElementById("pwsplace"));
-                            }
-                            document.getElementById("pwsloc").appendChild(place_a);
-                        } else {
-                            place_a.href = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
-                            place_a.title = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
-                            place_a.innerText = parseAddress(place_results[0]);
-                            if (document.getElementById("pwsplace")) {
-                                document.getElementById("pwsloc").removeChild(document.getElementById("pwsplace"));
-                            }
-                            document.getElementById("pwsloc").appendChild(place_a);
-                        }
-                        old_coords = coords;
-                        var widths = [measureTextWithCanvas(document.getElementById("address").innerText.trim()), measureTextWithCanvas(document.getElementById("pwslink").innerText.trim()), measureTextWithCanvas(document.getElementById("pwsplace").innerText.trim())];
-                        widths.sort(sortWidths);
-                        var column_width = widths[2];
-                        ["addrcell", "pws", "pwsloc"].forEach(id => {
-                            document.getElementById(id).style.width = `${column_width}px`;
-                            document.getElementById(id).style.minWidth = `${column_width}px`;
-                            document.getElementById(id).style.maxWidth = `${column_width}px`;
-                        }
-                        );
-                    }
-                });
+                var geocoder = new google.maps.Geocoder();
+                geocoder.geocode({ location: coords }).then(reverseGeo);
+                old_coords = coords;
+                // $.ajax({
+                //     type: "GET",
+                //     url: "https://maps.googleapis.com/maps/api/geocode/json?latlng=" + coords_string + "&key=AIzaSyDeqe3PT_HKBiyilUT6XjHpiNV9aW7xw2s",
+                //     success: function(place) {
+                //         if (!place) {
+                //             return;
+                //         }
+                //         if (place.results.length < 1) {
+                //             return;
+                //         }
+                //         if (place.results.length > 1) {
+                //             var place_results = place.results;
+                //             place_results.sort(sortByGPSDistance);
+                //             place_a.href = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
+                //             place_a.title = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
+                //             place_a.innerText = parseAddress(place_results[0]);
+                //             if (document.getElementById("pwsplace")) {
+                //                 document.getElementById("pwsloc").removeChild(document.getElementById("pwsplace"));
+                //             }
+                //             document.getElementById("pwsloc").appendChild(place_a);
+                //         } else {
+                //             place_a.href = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
+                //             place_a.title = "https://www.google.com/maps/search/?api=1&query=Google&query_place_id=" + place_results[0].place_id;
+                //             place_a.innerText = parseAddress(place_results[0]);
+                //             if (document.getElementById("pwsplace")) {
+                //                 document.getElementById("pwsloc").removeChild(document.getElementById("pwsplace"));
+                //             }
+                //             document.getElementById("pwsloc").appendChild(place_a);
+                //         }
+                //         old_coords = coords;
+                //         var widths = [measureTextWithCanvas(document.getElementById("address").innerText.trim()), measureTextWithCanvas(document.getElementById("pwslink").innerText.trim()), measureTextWithCanvas(document.getElementById("pwsplace").innerText.trim())];
+                //         widths.sort(sortWidths);
+                //         var column_width = widths[2];
+                //         ["addrcell", "pws", "pwsloc"].forEach(id => {
+                //             document.getElementById(id).style.width = `${column_width}px`;
+                //             document.getElementById(id).style.minWidth = `${column_width}px`;
+                //             document.getElementById(id).style.maxWidth = `${column_width}px`;
+                //         }
+                //         );
+                //     }
+                // });
             }
             function parseAddress(response) {
                 var adr = response.address_components;
@@ -1924,7 +1971,7 @@
                         var ts = Math.floor(new Date().getTime() / 1000);
                         $.ajax({
                             type: "GET",
-                            url: "https://maps.googleapis.com/maps/api/timezone/json?language=en&location=" + src_coords_obj.lat + "%2C" + src_coords_obj.lng + "&timestamp=" + ts + "&format=json&key=AIzaSyDeqe3PT_HKBiyilUT6XjHpiNV9aW7xw2s",
+                            url: "https://maps.googleapis.com/maps/api/timezone/json?language=en&location=" + src_coords_obj.lat + "%2C" + src_coords_obj.lng + "&timestamp=" + ts + "&format=json&key=AIzaSyDuTlnylMB47derqJBUmTLgMv2u_CV5Geo",
                             success: function(tz_response) {
                                 if (!tz_response) {
                                     return;
@@ -2188,12 +2235,12 @@
                 }
             }
             function updateIconCell(iconCode, caption, index) {
-                try {
-                    document.getElementById("svg" + index).src = "https://www.wunderground.com/static/i/c/v4/" + iconCode + ".svg";
-                } catch {
-                    console.log("document.getElementById(\"svg\"" + index + ") is null");
+                if(document.getElementById("svg" + index)){
+                    var svguri = "https://www.wunderground.com/static/i/c/v4/" + iconCode + ".svg";
+                    if(document.getElementById("svg" + index).src != svguri){
+                        document.getElementById("svg" + index).src = svguri;
+                    }
                 }
-
                 document.getElementById(index + "caption").innerHTML = caption;
             }
             function getIconCell(iconCode, caption, index) {
@@ -2202,9 +2249,8 @@
                 td.classList.add("hourly");
                 td.classList.add("innercell");
                 td.id = index + "icon";
-                var img = document.createElement("img");
-                var svgsrc = "https://www.wunderground.com/static/i/c/v4/" + iconCode + ".svg";
-                img.src = svgsrc;
+                var clone = getIcon(iconCode);
+                var img = clone.cloneNode(true);
                 img.id = "svg" + index;
                 img.height = 100;
                 img.width = 100;
@@ -2588,11 +2634,8 @@
                         i.style.textAlign = "center";
                     });
                 }
-
-
-                var img = document.createElement("img");
-                var svgsrc = "https://www.wunderground.com/static/i/c/v4/" + highIconCode + ".svg";
-                img.src = svgsrc;
+                var clone = getIcon(highIconCode);
+                var img = clone.cloneNode(true);
                 img.id = "svghigh" + index;
                 img.height = 50;
                 img.width = 50;
@@ -2604,9 +2647,9 @@
                 [img,div].forEach(i=>{ ith.appendChild(i); })
                 itrow.appendChild(ith);
 
-                var img = document.createElement("img");
-                var svgsrc = "https://www.wunderground.com/static/i/c/v4/" + lowIconCode + ".svg";
-                img.src = svgsrc;
+
+                var clone = getIcon(lowIconCode);
+                var img = clone.cloneNode(true);
                 img.id = "svglow" + index;
                 img.height = 50;
                 img.width = 50;
